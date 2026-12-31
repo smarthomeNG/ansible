@@ -20,24 +20,18 @@
 
     pythoninstall:
       ["python-gnupg",
-      "RPi.GPIO",
-      "pgen",
-      "requests",
-      "pymodbus",
       "pymysql",
       "wheel",
       "awake",
       "setuptools",
-      "pycrypto",
       "yolk3k",
       "snmp",
       "python-miio",
-      "pymysql",
-      "ruamel.yaml",
       "pytz",
       "spur",
       "pyopenssl",
-      "gnureadline"
+      "gnureadline",
+      "ruamel.yaml"
       ]
 
     log_file_to_check: /usr/local/smarthome/var/log/smarthome-warnings.log

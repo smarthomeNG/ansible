@@ -47,6 +47,7 @@
       line: '^ \[error\] \d+#\d+: \*\d+ no user/password was provided for basic authentication, client: <HOST>, server: \S+, request: "\S+ \S+ HTTP/\d+\.\d+", host: "\S+"\s*$'
 
   - name: update service
+    when: false
     replace:
       destfile: /lib/systemd/system/fail2ban.service
       regexp: '^PIDFile=/var/run/fail2ban/fail2ban.pid'
@@ -54,6 +55,7 @@
     ignore_errors: yes
 
   - name: update service2
+    when: false
     replace:
       destfile: /lib/systemd/system/fail2ban.service
       regexp: '^ExecStartPre=/bin/mkdir -p /var/run/fail2ban'
@@ -131,6 +133,7 @@
       mode: 0644
 
   - name: fix tmpfiles folder
+    when: false
     replace:
       destfile: /usr/lib/tmpfiles.d/fail2ban-tmpfiles.conf
       regexp: '/var/run/'

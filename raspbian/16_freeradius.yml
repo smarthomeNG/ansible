@@ -82,6 +82,7 @@
       group: freerad
 
   - name: Memory limit
+    when: false
     replace:
       destfile: /lib/systemd/system/freeradius.service
       regexp: "MemoryLimit=2G"

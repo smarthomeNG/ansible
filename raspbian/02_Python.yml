@@ -8,15 +8,8 @@
   vars:
     ansible_python_interpreter: /usr/bin/python3
     pythonremove:
-      ["python3-keyring",
+      [
       "python3-pyasn1",
-      "python3-keyrings.alt",
-      "python3-wheel",
-      "python-six",
-      "enum34",
-      "python-idna",
-      "python3-gpg",
-      "python-is-python3"
       ]
 
   tasks:
@@ -80,48 +73,53 @@
       install_recommends: no
 
   - name: Install pip3
-    apt:
+    ansible.builtin.apt:
       name: python3-pip
       state: latest
-      install_recommends: no
+      install_recommends: false
 
-  - name: check if rust exists
-    stat:
+  - name: Check if Rust exists
+    ansible.builtin.stat:
       path: /home/smarthome/.cargo/bin/rustc
     register: rust_installed
 
-  - name: download rust script
-    get_url:
+  - name: Download Rust installer
+    ansible.builtin.get_url:
       url: https://sh.rustup.rs
-      dest: /home/smarthome
-      mode: 775
-    when: rust_installed.stat.exists == False
+      dest: /home/smarthome/rustup-init.sh
+      owner: smarthome
+      group: smarthome
+      mode: '0755'
+    when: not rust_installed.stat.exists
 
-  - name: Make tmp dir
-    file:
+  - name: Make Ansible tmp dir
+    ansible.builtin.file:
       path: /home/smarthome/.ansible/tmp
       state: directory
       owner: smarthome
       group: smarthome
-      mode: 0777
+      mode: '0777'
 
-  - name: install rust
-    shell: "/home/smarthome/rustup-init.sh -y"
-    async: 1000
-    poll: 0
+  - name: Install Rust
+    ansible.builtin.shell:
+      cmd: /home/smarthome/rustup-init.sh -y
     become: true
     become_user: smarthome
-    when: rust_installed.stat.exists == False
+    async: 1000
+    poll: 0
+    when: not rust_installed.stat.exists
     register: rust_installer
 
-  - name: wait
-    async_status: jid={{ rust_installer.ansible_job_id }}
+  - name: Wait for Rust installation
+    ansible.builtin.async_status:
+      jid: "{{ rust_installer.ansible_job_id }}"
+    become: true
+    become_user: smarthome
     register: job_result
     until: job_result.finished
     retries: 180
-    become: true
-    become_user: smarthome
-    when: rust_installed.stat.exists == False
+    delay: 5
+    when: not rust_installed.stat.exists
 
   - name: Install libgpgme-dev
     apt:

@@ -55,12 +55,14 @@
     changed_when: "'Added user' in create_user_output.stdout"
 
   - name: Change smbd_service
+    when: false
     replace:
       destfile: /lib/systemd/system/smbd.service
       regexp: "PIDFile=/var/run/samba/smbd.pid"
       replace: "PIDFile=/run/samba/smbd.pid"
 
   - name: Change nmbd_service
+    when: false
     replace:
       destfile: /lib/systemd/system/nmbd.service
       regexp: "PIDFile=/var/run/samba/nmbd.pid"

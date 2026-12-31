@@ -134,7 +134,7 @@
 
   - name: cert_conf
     copy:
-      dest: /etc/nginx/conf.d/https.conf
+      dest: /etc/nginx/conf.d/https.default
       src: configs/nginx_https.conf
       owner: www-data
       group: www-data
@@ -213,6 +213,27 @@
       path: /var/www/html/favicons
       state: directory
 
+  - name: Create sh Group
+    group:
+      name: smarthome
+      state: present
+
+  - name: Create sh User
+    user:
+      name: smarthome
+      shell: /bin/bash
+      groups: smarthome
+      append: no
+      update_password: always
+      password: ""
+      comment: 'SmarthomeNG User'
+
+  - name: Add groups
+    user:
+      name: smarthome
+      groups: www-data, sudo, i2c, adm, audio, video, plugdev, input, netdev, spi, gpio, dialout, root, tty, users
+      append: yes
+      
   - name: Copy favicons
     unarchive:
       src: configs/favicons.tar
@@ -314,7 +335,7 @@
       path: /etc/php/8.4/fpm/pool.d/www.conf
       regexp: '^\s*;?\s*listen\.mode\s*=\s*\d+'
       replace: 'listen.mode = 0666'
-      
+
   - name: Restart php
     systemd: daemon_reload=yes state=restarted name=php8.4-fpm.service
 

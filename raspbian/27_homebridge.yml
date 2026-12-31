@@ -44,6 +44,7 @@
 
   - name: Install Forever
     shell: npm install -g forever
+    when: false
 
   - name: Install Plugin
     shell: npm install -g homebridge-smarthomeng
@@ -72,6 +73,7 @@
       mode: 0755
 
   - name: create people dir
+    when: false
     file:
       path: /usr/lib/node_modules/homebridge-people/node_modules/node-persist/storage
       state: directory
