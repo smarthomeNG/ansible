@@ -20,7 +20,6 @@
         max-load-1 = 40
         max-load-5 = 20
         file = /var/log/syslog
-        min-memory = 1
         watchdog-timeout = 10
         interval = 4
         verbose = 1

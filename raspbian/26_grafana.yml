@@ -7,6 +7,12 @@
 
   vars:
     ansible_python_interpreter: /usr/bin/python3
+    grafana_url: "http://{{ ansible_facts['default_ipv4']['address'] }}:3000"
+    grafana_admin_user: admin
+    grafana_admin_password: "{{ vault_grafana_admin_password | default('admin') }}"
+    grafana_user: smarthome
+    grafana_user_password: "{{ vault_grafana_user_password | default('smarthome') }}"
+    grafana_reset_password: false
     dashboards: [
           {
             "name": "smarthome",
@@ -23,6 +29,7 @@
       append: yes
 
   - name: apt-transport
+    when: false
     apt:
       name: apt-transport-https
       state: latest
@@ -218,22 +225,55 @@
     pause:
       seconds: 40
 
-  - name: Create smarthome user
-    community.grafana.grafana_user:
-      url: http://{{ hostvars[inventory_hostname].ansible_facts.default_ipv4.address }}:3000
-      url_username: admin
-      url_password: admin
-      name: "Smarthome"
-      email: smarthome@localhost
-      login: smarthome
-      password: smarthome
-      is_admin: true
-      state: present
-    ignore_errors: yes
+  - name: Grafana - Prüfen ob User existiert
+    ansible.builtin.uri:
+      url: "{{ grafana_url }}/api/users/lookup?loginOrEmail={{ grafana_user }}"
+      url_username: "{{ grafana_admin_user }}"
+      url_password: "{{ grafana_admin_password }}"
+      force_basic_auth: yes
+      method: GET
+      status_code: [200, 404]
+    register: grafana_user_lookup
+    changed_when: false
+    no_log: true
+
+  - name: Grafana - User anlegen
+    ansible.builtin.uri:
+      url: "{{ grafana_url }}/api/admin/users"
+      url_username: "{{ grafana_admin_user }}"
+      url_password: "{{ grafana_admin_password }}"
+      force_basic_auth: yes
+      method: POST
+      body_format: json
+      body:
+        name: "Smarthome"
+        email: "smarthome@localhost"
+        login: "{{ grafana_user }}"
+        password: "{{ grafana_user_password }}"
+        orgId: 1
+        isAdmin: true
+      status_code: [200]
+    when: grafana_user_lookup.status == 404
+    register: grafana_user_create
+    no_log: true
+
+  - name: Grafana - Passwort setzen
+    ansible.builtin.uri:
+      url: "{{ grafana_url }}/api/admin/users/{{ grafana_user_lookup.json.id }}/password"
+      url_username: "{{ grafana_admin_user }}"
+      url_password: "{{ grafana_admin_password }}"
+      force_basic_auth: yes
+      method: PUT
+      body_format: json
+      body:
+        password: "{{ grafana_user_password }}"
+      status_code: [200]
+    when: grafana_reset_password | bool
+    no_log: true
 
   - name: datasource1
     uri:
-      url: http://{{ hostvars[inventory_hostname].ansible_facts.default_ipv4.address }}:3000/api/datasources/name/smarthome
+      url: "{{ grafana_url }}/api/datasources/name/smarthome"
       user: admin
       password: admin
       force_basic_auth: yes
@@ -244,7 +284,7 @@
 
   - name: datasource2
     uri:
-      url: http://{{ hostvars[inventory_hostname].ansible_facts.default_ipv4.address }}:3000/api/datasources
+      url: "{{ grafana_url }}/api/datasources"
       method: POST
       user: admin
       password: admin
@@ -266,7 +306,7 @@
 
   - name: getid
     uri:
-      url: http://{{ hostvars[inventory_hostname].ansible_facts.default_ipv4.address }}:3000/api/users/lookup?loginOrEmail=smarthome
+      url: "{{ grafana_url }}/api/users/lookup?loginOrEmail=smarthome"
       user: "admin"
       password: "admin"
       method: GET
@@ -276,7 +316,7 @@
 
   - name: permission
     uri:
-      url: http://{{ hostvars[inventory_hostname].ansible_facts.default_ipv4.address }}:3000/api/admin/users/{{ user_id['json']['id'] }}/permissions
+      url: "{{ grafana_url }}/api/admin/users/{{ user_id['json']['id'] }}/permissions"
       user: "admin"
       password: "admin"
       method: PUT
@@ -289,7 +329,7 @@
 
   - name: role
     uri:
-      url: http://{{ hostvars[inventory_hostname].ansible_facts.default_ipv4.address }}:3000/api/org/users/{{ user_id['json']['id'] }}
+      url: "{{ grafana_url }}/api/org/users/{{ user_id['json']['id'] }}"
       user: "admin"
       password: "admin"
       method: PATCH
@@ -302,7 +342,7 @@
 
   - name: dashboard
     uri:
-      url: http://{{ hostvars[inventory_hostname].ansible_facts.default_ipv4.address }}:3000/api/dashboards/db
+      url: "{{ grafana_url }}/api/dashboards/db"
       method: POST
       user: "smarthome"
       password: "smarthome"
@@ -317,7 +357,7 @@
 
   - name: datasource1_loki
     uri:
-      url: http://{{ hostvars[inventory_hostname].ansible_facts.default_ipv4.address }}:3000/api/datasources/name/Loki
+      url: "{{ grafana_url }}/api/datasources/name/Loki"
       user: admin
       password: admin
       force_basic_auth: yes
@@ -329,7 +369,7 @@
 
   - name: datasource2_loki
     uri:
-      url: http://{{ hostvars[inventory_hostname].ansible_facts.default_ipv4.address }}:3000/api/datasources
+      url: "{{ grafana_url }}/api/datasources"
       method: POST
       user: admin
       password: admin
@@ -347,54 +387,56 @@
     no_log: true
 
   - name: dashboard_nginxloki
-    uri:
-      url: http://{{ hostvars[inventory_hostname].ansible_facts.default_ipv4.address }}:3000/api/dashboards/db
+    ansible.builtin.uri:
+      url: "{{ grafana_url }}/api/dashboards/db"
       method: POST
       user: "smarthome"
       password: "smarthome"
-      body: "{{ lookup('template', item.file) }}"
-      status_code: 200
+      body: "{{ lookup('template', item.file) | from_json | combine({'overwrite': true}) }}"
+      status_code: [200]
       body_format: json
       force_basic_auth: yes
-    with_items: [
-          {
-            "name": "nginx_loki",
-            "file": "configs/nginx.json",
-            "dash_name": "NGINX Log"
-          }
-        ]
+    loop:
+      - name: "nginx_loki"
+        file: "configs/nginx.json"
+        dash_name: "NGINX Log"
     register: loki
     no_log: false
-    ignore_errors: yes
-  - debug: msg="Dashboard ID is {{ loki['results'][0]['json']['id'] }}"
-    ignore_errors: yes
+
+  - name: Show nginx dashboard ID
+    ansible.builtin.debug:
+      msg: "Dashboard ID is {{ loki.results[0].json.id | default('unknown') }}"
+    when:
+      - loki.results | length > 0
+      - loki.results[0].json.id is defined
+
 
   - name: dashboard_shngloki
-    uri:
-      url: http://{{ hostvars[inventory_hostname].ansible_facts.default_ipv4.address }}:3000/api/dashboards/db
+    ansible.builtin.uri:
+      url: "{{ grafana_url }}/api/dashboards/db"
       method: POST
       user: "smarthome"
       password: "smarthome"
-      body: "{{ lookup('template', item.file) }}"
-      status_code: 200
+      body: "{{ lookup('template', item.file) | from_json | combine({'overwrite': true}) }}"
+      status_code: [200]
       body_format: json
       force_basic_auth: yes
-    with_items: [
-          {
-            "name": "smarthome_loki",
-            "file": "configs/smarthome.json",
-            "dash_name": "Smarthome Log"
-          }
-        ]
+    loop:
+      - name: "smarthome_loki"
+        file: "configs/smarthome.json"
+        dash_name: "Smarthome Log"
     register: shng_loki
     no_log: true
-    ignore_errors: yes
-  - debug: msg="Dashboard ID is {{ shng_loki['results'][0]['json']['id'] }}"
-    ignore_errors: yes
 
+  - name: Show smarthome dashboard ID
+    ansible.builtin.debug:
+      msg: "Dashboard ID is {{ shng_loki.results[0].json.id | default('unknown') }}"
+    when:
+      - shng_loki.results | length > 0
+      - shng_loki.results[0].json.id is defined
   - name: star
     uri:
-      url: http://{{ hostvars[inventory_hostname].ansible_facts.default_ipv4.address }}:3000/api/user/stars/dashboard/uid/{{ db['results'][0]['json']['uid'] }}
+      url: "{{ grafana_url }}/api/user/stars/dashboard/uid/{{ db['results'][0]['json']['uid'] }}"
       method: POST
       user: "smarthome"
       password: "smarthome"

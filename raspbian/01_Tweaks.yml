@@ -147,6 +147,7 @@
       regexp: 'ExecStart=/usr/lib/bluetooth/bluetoothd'
       replace: 'ExecStart=/usr/lib/bluetooth/bluetoothd --noplugin=sap'
     ignore_errors: yes
+    when: false
 
   - name: tweak journal
     blockinfile:
@@ -249,20 +250,6 @@
       replace: ""
     ignore_errors: yes
 
-  - name: Test for entry
-    command: 'grep "rootdelay=5 consoleblank=0 cgroup_memory=1 cgroup_enable=memory" /boot/firmware/cmdline.txt'
-    register: test_grep1
-    ignore_errors: yes
-
-  - name: cmdline add
-    lineinfile:
-      path: /boot/firmware/cmdline.txt
-      backrefs: True
-      state: present
-      regexp: '(.*)$'
-      line: '\1 rootdelay=5 consoleblank=0 cgroup_memory=1 cgroup_enable=memory'
-    when: test_grep1.stdout == ""
-
   - name: edit config
     blockinfile:
       path: /boot/firmware/config.txt
@@ -276,19 +263,8 @@
         dtoverlay=gpio-ir,gpio_pin=18
         dtoverlay=gpio-ir-tx,gpio_pin=17
         enable_uart=1
+        dtparam=i2c_arm=on
         #dtparam=watchdog=on
-
-  - name: Test for entry
-    shell: grep "^i2c-bcm2708" /etc/modules | cat
-    register: test_grep2
-    ignore_errors: yes
-
-  - name: Modules bcm
-    lineinfile:
-      path: /etc/modules
-      insertafter: EOF
-      line: 'i2c-bcm2708'
-    when: test_grep2.stdout == ""
 
   - name: udev tty
     blockinfile:
@@ -562,6 +538,7 @@
       mode: 0644
 
   - name: fix snmpd1
+    when: false
     replace:
       destfile: /etc/default/snmpd
       regexp: "export MIBS="
@@ -569,6 +546,7 @@
     ignore_errors: yes
 
   - name: fix snmpd2
+    when: false
     replace:
       destfile: /etc/default/snmpd
       regexp: "-smux,mteTrigger,mteTriggerConf"
@@ -603,10 +581,12 @@
 
   - name: Country Wifi
     shell: iw reg set DE
+    when: false
 
   - name: Unblock Wifi
     shell: rfkill unblock 0
     ignore_errors: yes
+    when: false
 
   - name: updatescript
     copy:

@@ -77,13 +77,13 @@ nginx_config () {
         if grep -qE "Successfully received certificate.|Certificate not yet due for renewal" <<< "$crt"; then
             echo "Success!"
             sudo sed -i -e "s|^\([[:space:]]*\)#server_name|\1server_name|" \
-                    -e "s|\(server_name\s\)\(.*\)\(\s\$hostname;\)|\1${domain}\3|" /etc/nginx/conf.d/https.conf 2>&1
+                    -e "s|\(server_name\s\)\(.*\)\(\s\$hostname;\)|\1${domain}\3|" /etc/nginx/conf.d/https.default 2>&1
             sudo sed -i -e "s|^\([[:space:]]*\)#ssl_certificate|\1ssl_certificate|" \
-                    -e "s|ssl_certificate\s\+/etc/letsencrypt/live/[^/]\+/fullchain\.pem;|ssl_certificate /etc/letsencrypt/live/${domain}/fullchain.pem;|" /etc/nginx/conf.d/https.conf 2>&1
+                    -e "s|ssl_certificate\s\+/etc/letsencrypt/live/[^/]\+/fullchain\.pem;|ssl_certificate /etc/letsencrypt/live/${domain}/fullchain.pem;|" /etc/nginx/conf.d/https.default 2>&1
             sudo sed -i -e "s|^\([[:space:]]*\)#ssl_certificate_key|\1ssl_certificate_key|" \
-                    -e "s|ssl_certificate_key\s\+/etc/letsencrypt/live/[^/]\+/privkey\.pem;|ssl_certificate_key /etc/letsencrypt/live/${domain}/privkey.pem;|" /etc/nginx/conf.d/https.conf 2>&1
+                    -e "s|ssl_certificate_key\s\+/etc/letsencrypt/live/[^/]\+/privkey\.pem;|ssl_certificate_key /etc/letsencrypt/live/${domain}/privkey.pem;|" /etc/nginx/conf.d/https.default 2>&1
             sudo sed -i -e "s|^\([[:space:]]*\)#ssl_trusted_certificate|\1ssl_trusted_certificate|" \
-                    -e "s|ssl_trusted_certificate\s\+/etc/letsencrypt/live/[^/]\+/fullchain\.pem;|ssl_trusted_certificate /etc/letsencrypt/live/${domain}/fullchain.pem;|" /etc/nginx/conf.d/https.conf 2>&1
+                    -e "s|ssl_trusted_certificate\s\+/etc/letsencrypt/live/[^/]\+/fullchain\.pem;|ssl_trusted_certificate /etc/letsencrypt/live/${domain}/fullchain.pem;|" /etc/nginx/conf.d/https.default 2>&1
         else
             echo "There was a problem while using certbot.. Please try to fix and disable your port forwarding in the meantime. HTTPS is not set up correctly!"
             echo "Do you want to retry?"
@@ -97,11 +97,12 @@ nginx_config () {
         fi
     fi
     if sudo test -f /etc/ssl/ca/certs/ca.crt && sudo test -f /etc/ssl/ca/private/ca.crl && sudo test -f /etc/ssl/ca/dh.pem; then
-      sudo sed -i 's/#listen/listen/g' /etc/nginx/conf.d/https.conf 2>&1
-      sudo sed -i 's/#ssl_client_certificate/ssl_client_certificate/g' /etc/nginx/conf.d/https.conf 2>&1
-      sudo sed -i 's/#ssl_crl/ssl_crl/g' /etc/nginx/conf.d/https.conf 2>&1
-      sudo sed -i 's/#ssl_verify_client/ssl_verify_client/g' /etc/nginx/conf.d/https.conf 2>&1
-      sudo sed -i 's/#ssl_dhparam/ssl_dhparam/g' /etc/nginx/conf.d/https.conf 2>&1
+      sudo sed -i 's/#listen/listen/g' /etc/nginx/conf.d/https.default 2>&1
+      sudo sed -i 's/#ssl_client_certificate/ssl_client_certificate/g' /etc/nginx/conf.d/https.default 2>&1
+      sudo sed -i 's/#ssl_crl/ssl_crl/g' /etc/nginx/conf.d/https.default 2>&1
+      sudo sed -i 's/#ssl_verify_client/ssl_verify_client/g' /etc/nginx/conf.d/https.default 2>&1
+      sudo sed -i 's/#ssl_dhparam/ssl_dhparam/g' /etc/nginx/conf.d/https.default 2>&1
+      sudo mv /etc/nginx/conf.d/https.default /etc/nginx/conf.d/https.conf 2>&1
       echo "Now change the port forwarding from 80 to 443 on your router! Restarting nginx now."
     else
       echo "Certificates not found in /etc/ssl/ca/ - please check and disable your port forwarding in the meantime. HTTPS is not set up correctly!"
